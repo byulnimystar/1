@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>5학년 야구 천재: 홈런 더비 Pro</title>
+    <style>
+        /* 게임 디자인 */
+        :root {
+            --stadium-green: #388E3C;
+            --dirt-brown: #8D6E63;
+            --sky-blue: #81D4FA;
+            --home-plate: #FFFFFF;
+            --score-bg: #1A237E;
+            --stands-gray: #78909C;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            height: 100vh;
+            background-color: var(--sky-blue);
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* 전광판 디자인 */
+        #scoreboard {
+            width: 100%;
+            max-width: 600px;
+            background-color: var(--score-bg);
+            color: #FFEB3B;
+            display: flex;
+            justify-content: space-around;
+            padding: 15px 0;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 100;
+            border-bottom: 4px solid #fbc02d;
+        }
+
+        .board-item { text-align: center; }
+        .board-label { font-size: 14px; color: #FFFFFF; margin-bottom: 5px; display: block; }
+        .board-value { font-size: 28px; font-weight: bold; }
+
+        #strike-indicators { display: flex; gap: 5px; margin-top: 5px; justify-content: center; }
+        .strike-dot { width: 15px; height: 15px; border-radius: 50%; background-color: #333; border: 1px solid #fff; }
+        .strike-on { background-color: #FF1744; box-shadow: 0 0 5px #FF1744; }
+
+        #game-container {
+            position: relative;
+            width: 95%;
+            max-width: 600px;
+            height: 400px;
+            background-color: var(--stadium-green);
+            border: 8px solid white;
+            border-top: 0;
+            border-radius: 0 0 30px 30px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-top: 0;
+            cursor: pointer;
+        }
+
+        /* 관중석 및 관중 그래픽 */
+        #stands {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            height: 120px;
+            background-color: var(--stands-gray);
+            border-bottom: 5px solid #546E7A;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            padding: 10px 0;
+            z-index: 1;
+        }
+
+        .audience-row {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .fan {
+            width: 12px;
+            height: 12px;
+            border-radius: 50% 50% 0 0;
+            position: relative;
+        }
+
+        /* 다양한 색상의 관중 옷 */
+        .fan:nth-child(4n) { background-color: #E91E63; }
+        .fan:nth-child(4n+1) { background-color: #2196F3; }
+        .fan:nth-child(4n+2) { background-color: #FFEB3B; }
+        .fan:nth-child(4n+3) { background-color: #FFFFFF; }
+
+        .fan::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 8px;
+            height: 8px;
+            background-color: #FFD54F; /* 피부색 */
+            border-radius: 50%;
+        }
+
+        /* 야구장 내부 지면 */
+        #field-overlay {
+            position: absolute;
+            top: 120px;
+            width: 100%;
+            height: 280px;
+            z-index: 2;
+        }
+
+        #infield {
+            position: absolute;
+            bottom: -80px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 350px;
+            height: 250px;
+            background-color: var(--dirt-brown);
+            border-radius: 50%;
+        }
+
+        #pitcher-mound {
+            position: absolute;
+            top: 130px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 30px;
+            background-color: rgba(0,0,0,0.1);
+            border-radius: 50%;
+        }
+
+        #home-plate {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 25px;
+            background-color: var(--home-plate);
+            clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+            z-index: 5;
+        }
+
+        #ball {
+            position: absolute;
+            width: 25px;
+            height: 25px;
+            background: radial-gradient(circle at 30% 30%, #fff, #ddd);
+            border-radius: 50%;
+            left: 50%;
+            top: -50px;
+            transform: translateX(-50%);
+            display: none;
+            z-index: 10;
+        }
+
+        #bat {
+            position: absolute;
+            bottom: 65px;
+            left: 50%;
+            width: 130px;
+            height: 18px;
+            background: linear-gradient(to bottom, #D7CCC8, #5D4037);
+            border-radius: 9px;
+            transform-origin: 0% 50%; 
+            transform: rotate(20deg);
+            transition: transform 0.12s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            z-index: 20;
+        }
+
+        #message-area {
+            position: absolute;
+            top: 130px; /* 관중석 아래로 이동 */
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        #message {
+            font-size: 36px;
+            font-weight: bold;
+            color: #FFEB3B;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+            height: 50px;
+        }
+
+        #controls {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #main-btn {
+            padding: 15px 50px;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 5px 0 #b71c1c;
+            background-color: #D32F2F;
+            color: white;
+            min-width: 220px;
+        }
+
+        #main-btn.swinging {
+            background-color: #FFC107;
+            color: #333;
+            box-shadow: 0 5px 0 #ffa000;
+        }
+
+        .hint { color: #333; font-size: 14px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="scoreboard">
+        <div class="board-item">
+            <span class="board-label">HOME RUNS</span>
+            <div class="board-value" id="score-val">0</div>
+        </div>
+        <div class="board-item">
+            <span class="board-label">STRIKES</span>
+            <div id="strike-indicators">
+                <div class="strike-dot" id="s1"></div>
+                <div class="strike-dot" id="s2"></div>
+                <div class="strike-dot" id="s3"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-container" onclick="handleInput()">
+        <!-- 관중석 영역 -->
+        <div id="stands">
+            <div class="audience-row">
+                <div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div>
+            </div>
+            <div class="audience-row">
+                <div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div>
+            </div>
+            <div class="audience-row">
+                <div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div><div class="fan"></div>
+            </div>
+        </div>
+
+        <div id="field-overlay">
+            <div id="infield"></div>
+            <div id="pitcher-mound"></div>
+            <div id="home-plate"></div>
+            <div id="ball"></div>
+            <div id="bat"></div>
+        </div>
+        
+        <div id="message-area">
+            <div id="message">⚾️ PLAY BALL!</div>
+        </div>
+    </div>
+
+    <div id="controls">
+        <button id="main-btn" onclick="handleInput()">공 던지기</button>
+        <div class="hint">스페이스바 또는 화면 클릭!</div>
+    </div>
+
+    <audio id="snd-crowd" loop src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3"></audio>
+    <audio id="snd-pitch" src="https://assets.mixkit.co/active_storage/sfx/2602/2602-preview.mp3"></audio>
+    <audio id="snd-swing" src="https://assets.mixkit.co/active_storage/sfx/2600/2600-preview.mp3"></audio>
+    <audio id="snd-hit" src="https://assets.mixkit.co/active_storage/sfx/1633/1633-preview.mp3"></audio>
+    <audio id="snd-strike" src="https://assets.mixkit.co/active_storage/sfx/2180/2180-preview.mp3"></audio>
+    <audio id="snd-out" src="https://assets.mixkit.co/active_storage/sfx/1085/1085-preview.mp3"></audio>
+
+    <script>
+        const ball = document.getElementById('ball');
+        const bat = document.getElementById('bat');
+        const scoreVal = document.getElementById('score-val');
+        const message = document.getElementById('message');
+        const mainBtn = document.getElementById('main-btn');
+        
+        const sndCrowd = document.getElementById('snd-crowd');
+        const sndPitch = document.getElementById('snd-pitch');
+        const sndSwing = document.getElementById('snd-swing');
+        const sndHit = document.getElementById('snd-hit');
+        const sndStrike = document.getElementById('snd-strike');
+        const sndOut = document.getElementById('snd-out');
+
+        let score = 0;
+        let strikes = 0;
+        let isPitching = false;
+        let ballY = -50;
+        let ballSpeed = 7; 
+        let gameLoop;
+
+        async function playAudio(audioElement) {
+            if (!audioElement) return;
+            try {
+                audioElement.currentTime = 0;
+                await audioElement.play();
+            } catch (err) { console.log(err.message); }
+        }
+
+        function updateStrikeUI() {
+            for (let i = 1; i <= 3; i++) {
+                const dot = document.getElementById(`s${i}`);
+                if (i <= strikes) dot.classList.add('strike-on');
+                else dot.classList.remove('strike-on');
+            }
+        }
+
+        function handleInput() {
+            if (strikes >= 3) { resetGame(); return; }
+            if (!isPitching) pitch();
+            else swing();
+        }
+
+        function pitch() {
+            if (isPitching) return;
+            isPitching = true;
+            ballY = -50;
+            ball.style.display = 'block';
+            ball.style.top = ballY + 'px';
+            ball.style.opacity = "1";
+            ball.style.transition = "none";
+            message.innerText = "";
+            ballSpeed = 6 + Math.random() * 5;
+            mainBtn.innerText = "스윙!!!";
+            mainBtn.classList.add('swinging');
+            if (sndCrowd.paused) playAudio(sndCrowd);
+            playAudio(sndPitch);
+            gameLoop = setInterval(() => {
+                ballY += ballSpeed;
+                ball.style.top = ballY + 'px';
+                if (ballY > 450) { processStrike("STRIKE! ⚾️"); }
+            }, 10);
+        }
+
+        function swing() {
+            bat.style.transform = "rotate(-110deg)";
+            setTimeout(() => { bat.style.transform = "rotate(20deg)"; }, 250);
+            if (!isPitching) { playAudio(sndSwing); return; }
+            if (ballY >= 310 && ballY <= 380) {
+                const accuracy = Math.abs(ballY - 345);
+                hit(accuracy);
+            } else {
+                playAudio(sndSwing);
+                if (ballY < 310) message.innerText = "TOO EARLY!";
+                if (ballY > 380) message.innerText = "TOO LATE!";
+            }
+        }
+
+        function hit(accuracy) {
+            stopPitch();
+            if (accuracy < 15) {
+                message.innerText = "☄️ HOME RUN!! ☄️";
+                score += 2;
+                playAudio(sndHit);
+            } else {
+                message.innerText = "⚾️ HIT!! ⚾️";
+                score += 1;
+                playAudio(sndHit);
+            }
+            scoreVal.innerText = score;
+            ball.style.transition = "top 0.6s cubic-bezier(0.1, 0.7, 1.0, 0.1), opacity 0.6s, left 0.6s";
+            ball.style.top = "-300px";
+            ball.style.left = (50 + (Math.random() * 60 - 30)) + "%";
+            ball.style.opacity = "0";
+            setTimeout(() => { ball.style.display = 'none'; ball.style.left = "50%"; }, 600);
+        }
+
+        function processStrike(msg) {
+            stopPitch();
+            strikes++;
+            updateStrikeUI();
+            message.innerText = msg;
+            if (strikes >= 3) {
+                message.innerText = "❌ OUT! GAME OVER ❌";
+                mainBtn.innerText = "RESTART";
+                playAudio(sndOut);
+            } else { playAudio(sndStrike); }
+        }
+
+        function stopPitch() {
+            clearInterval(gameLoop);
+            isPitching = false;
+            if (strikes < 3) {
+                mainBtn.innerText = "공 던지기";
+                mainBtn.classList.remove('swinging');
+            }
+        }
+
+        function resetGame() {
+            score = 0;
+            strikes = 0;
+            scoreVal.innerText = "0";
+            updateStrikeUI();
+            message.innerText = "NEW GAME!";
+            mainBtn.innerText = "공 던지기";
+            mainBtn.classList.remove('swinging');
+        }
+
+        window.onkeydown = (e) => {
+            if (e.code === 'Space' || e.code === 'Enter') {
+                e.preventDefault();
+                handleInput();
+            }
+        };
+    </script>
+</body>
+</html>
